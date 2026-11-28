@@ -37,10 +37,12 @@ public sealed class UnixSecondsDateTimeConverter : JsonConverter<DateTime>
         DateTime value,
         JsonSerializerOptions options)
     {
-        var utc = value.Kind == DateTimeKind.Utc
-            ? value
-            : value.ToUniversalTime();
-        var seconds = new DateTimeOffset(utc).ToUnixTimeSeconds();
+        // Only Local values need conversion; Utc and Unspecified are
+        // already on the UTC timeline for wire purposes.
+        var utc = value.Kind == DateTimeKind.Local
+            ? value.ToUniversalTime()
+            : value;
+        var seconds = new DateTimeOffset(utc, TimeSpan.Zero).ToUnixTimeSeconds();
         writer.WriteNumberValue(seconds);
     }
 }

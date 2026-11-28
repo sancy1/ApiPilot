@@ -278,7 +278,9 @@ Correlation → Exceptions → **ContentNegotiation** → rest.
 
 - Missing Accept header → accept (RFC 9110 §12.5.1).
 - Parse comma list; media type = segment before first `;`.
-- `;q=` weight IGNORED — presence check, not preference.
+- `;q=` weight IGNORED as preference — presence check, not ordering.
+  Exception: an entry whose q parses to exactly 0 is skipped (RFC 9110
+  "not acceptable"); if every entry is q=0 the request is rejected 406.
 - `*/*` accepted iff `AcceptWildcard=true` (default); when false treated
   as literal type.
 - **Type wildcards `application/*` NOT honored** — literal match only.

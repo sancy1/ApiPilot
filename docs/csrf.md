@@ -124,7 +124,8 @@ before its session state ends:
 
 The wire-visible codes are stable and frozen by SPEC.md:
 
-- CSRF_HEADER_MISSING: the request did not carry the CSRF header.
+- CSRF_HEADER_MISSING: the request did not carry the CSRF header, or
+  carried it empty or whitespace-only.
 - CSRF_TOKEN_INVALID: the token failed validation for any reason
   other than expiry.
 - CSRF_TOKEN_EXPIRED: the token was valid but past its lifetime.

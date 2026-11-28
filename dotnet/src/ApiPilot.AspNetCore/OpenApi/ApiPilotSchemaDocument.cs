@@ -17,9 +17,9 @@
 //   third-party OpenAPI type is referenced.
 //
 // OPTION D
-//   IncludeErrorSchemas is consulted here: when false, the three error
-//   schemas are omitted from components.schemas. IncludePaginationSchema
-//   is consulted by the emitter when it writes the paginated path.
+//   IncludeErrorSchemas and IncludePaginationSchema are consulted here:
+//   when false, the corresponding schemas are omitted from
+//   components.schemas.
 
 using System.Text.Json.Nodes;
 
@@ -70,6 +70,10 @@ public static class ApiPilotSchemaDocument
             schemas[StandardErrorSchema.ErrorObjectSchemaName] = StandardErrorSchema.BuildErrorObjectSchema();
             schemas[StandardErrorSchema.FieldMapSchemaName] = StandardErrorSchema.BuildFieldMapSchema();
         }
+        if (options.IncludePaginationSchema)
+        {
+            schemas[PaginationSchemaName] = BuildPaginationSchema();
+        }
 
         var components = new JsonObject();
         components["schemas"] = schemas;
@@ -80,6 +84,36 @@ public static class ApiPilotSchemaDocument
         document["paths"] = paths;
         document["components"] = components;
         return document;
+    }
+
+    /// <summary>
+    /// The component schema name for the pagination metadata object
+    /// emitted on paginated responses.
+    /// </summary>
+    public const string PaginationSchemaName = "ApiPilotPaginationMetadata";
+
+    private static JsonObject BuildPaginationSchema()
+    {
+        var integer = new JsonObject { ["type"] = "integer" };
+        var boolean = new JsonObject { ["type"] = "boolean" };
+
+        var properties = new JsonObject
+        {
+            ["page"] = integer.DeepClone(),
+            ["pageSize"] = integer.DeepClone(),
+            ["totalItems"] = integer.DeepClone(),
+            ["totalPages"] = integer.DeepClone(),
+            ["hasNext"] = boolean.DeepClone(),
+            ["hasPrevious"] = boolean.DeepClone(),
+        };
+
+        var schema = new JsonObject
+        {
+            ["type"] = "object",
+            ["properties"] = properties,
+            ["required"] = new JsonArray("page", "pageSize", "totalItems", "totalPages", "hasNext", "hasPrevious"),
+        };
+        return schema;
     }
 }
 

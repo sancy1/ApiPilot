@@ -55,6 +55,12 @@ the non-redacted structured entries, and the exception instance. It does
 not reconstruct the message through the framework own rendering; the
 formatter is a documented contract of the decorator.
 
+The decorator also descends into structured values: a key/value-pair
+enumerable or a string dictionary nested inside a logged value is
+redacted by the same key-name rule, at any depth. It does not reflect
+over arbitrary objects, so a secret embedded in a POCO or
+anonymous-type property under a non-redacted key is outside its reach.
+
 The scope is exact: the decorator redacts by KEY NAME. It does not
 inspect, rewrite, or scrub opaque string content. An exception message, a
 scope payload, or a value logged under a generic key is outside its reach.

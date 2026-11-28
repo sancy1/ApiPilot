@@ -49,12 +49,19 @@ The top-level keys are:
 - `info` - the document title and version, from the options.
 - `paths` - the path items, built from the descriptors.
 - `components.schemas` - the error envelope, error object, and field
-  map schemas, unless IncludeErrorSchemas is false.
+  map schemas (unless IncludeErrorSchemas is false), plus the
+  `ApiPilotPaginationMetadata` schema (unless IncludePaginationSchema
+  is false).
 
 Every path key is a relative path beginning with a forward slash, as
 the OpenAPI specification requires. Every HTTP method key is
 lowercase. The operation id is derived from the method and the
-relative path.
+relative path with every character outside `[A-Za-z0-9._-]` replaced
+by an underscore, so route-template braces never reach the document.
+
+Parameters are emitted with their binding location: path, query, or
+header. A body or form binding is not a parameter; it is represented
+as a `requestBody` with an `application/json` object schema.
 
 ### Supported and unsupported methods
 
@@ -73,7 +80,7 @@ silently overwriting the first operation.
 
 ## The error schema
 
-The emitter publishes three schemas in `components.schemas`:
+The emitter publishes up to four schemas in `components.schemas`:
 
 - `ApiPilotErrorResponse` - the error envelope: success (always
   false), error, and meta.
@@ -81,6 +88,9 @@ The emitter publishes three schemas in `components.schemas`:
   optional fields map.
 - `ApiPilotErrorFields` - the field map: an object whose values are
   arrays of message strings.
+- `ApiPilotPaginationMetadata` - the pagination metadata object:
+  page, pageSize, totalItems, totalPages, hasNext, hasPrevious. Emitted
+  only when IncludePaginationSchema is true (the default).
 
 The schemas are derived from the wire contract in SPEC.md. A parity
 test serializes a real error envelope and asserts the schema
@@ -130,10 +140,11 @@ application/json.
 ## Compatibility
 
 The OpenAPI version string (`3.0.3`), the schema names
-(`ApiPilotErrorResponse`, `ApiPilotError`, `ApiPilotErrorFields`),
-and the vendor extension names (`x-apipilot-unsupported-methods`,
-`x-apipilot-duplicate-operation`) are a compatibility contract of
-this version. They are not renamed without a version bump.
+(`ApiPilotErrorResponse`, `ApiPilotError`, `ApiPilotErrorFields`,
+`ApiPilotPaginationMetadata`), and the vendor extension names
+(`x-apipilot-unsupported-methods`, `x-apipilot-duplicate-operation`)
+are a compatibility contract of this version. They are not renamed
+without a version bump.
 
 ## Related documents
 

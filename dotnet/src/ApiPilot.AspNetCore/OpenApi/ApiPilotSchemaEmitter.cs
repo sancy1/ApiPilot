@@ -21,6 +21,8 @@
 //   relative and begin with a forward slash.
 
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace ApiPilot.AspNetCore.OpenApi;
@@ -144,6 +146,12 @@ public static class ApiPilotSchemaEmitter
             operation["parameters"] = parameters;
         }
 
+        var requestBody = BuildRequestBody(description);
+        if (requestBody is not null)
+        {
+            operation["requestBody"] = requestBody;
+        }
+
         operation["responses"] = BuildResponses(description, options);
         pathItem[method] = operation;
     }
@@ -157,14 +165,65 @@ public static class ApiPilotSchemaEmitter
             {
                 continue;
             }
+
+            // Only path, query, and header bindings are OpenAPI parameters.
+            // Body, form, service, and custom bindings are not emitted as
+            // parameters; a body binding is represented through requestBody.
+            var location = MapParameterLocation(parameter.Source);
+            if (location is null)
+            {
+                continue;
+            }
+
             var node = new JsonObject();
             node["name"] = parameter.Name;
-            node["in"] = "query";
-            node["required"] = parameter.IsRequired;
+            node["in"] = location;
+            // OpenAPI requires path parameters to be marked required.
+            node["required"] = parameter.IsRequired || location == "path";
             node["schema"] = new JsonObject { ["type"] = MapTypeName(parameter.Type) };
             parameters.Add(node);
         }
         return parameters;
+    }
+
+    private static JsonObject? BuildRequestBody(ApiDescription description)
+    {
+        foreach (var parameter in description.ParameterDescriptions)
+        {
+            if (parameter.Source != BindingSource.Body &&
+                parameter.Source != BindingSource.Form)
+            {
+                continue;
+            }
+
+            var schema = new JsonObject { ["type"] = "object" };
+            var media = new JsonObject { ["schema"] = schema };
+            var content = new JsonObject { ["application/json"] = media };
+            var requestBody = new JsonObject
+            {
+                ["required"] = parameter.IsRequired,
+                ["content"] = content,
+            };
+            return requestBody;
+        }
+        return null;
+    }
+
+    private static string? MapParameterLocation(BindingSource? source)
+    {
+        if (source == BindingSource.Path)
+        {
+            return "path";
+        }
+        if (source == BindingSource.Query)
+        {
+            return "query";
+        }
+        if (source == BindingSource.Header)
+        {
+            return "header";
+        }
+        return null;
     }
 
     private static JsonObject BuildResponses(
@@ -231,8 +290,17 @@ public static class ApiPilotSchemaEmitter
 
     private static string BuildOperationId(string method, string relativePath)
     {
-        var cleaned = relativePath.Replace('/', '_');
-        return method + "_" + cleaned;
+        // OpenAPI operationId values must match ^[a-zA-Z0-9._-]+$ in
+        // practice; route templates contain '{' and '}' which are not
+        // allowed, so every character outside the safe set becomes '_'.
+        var builder = new StringBuilder(method.Length + relativePath.Length + 1);
+        builder.Append(method);
+        builder.Append('_');
+        foreach (var ch in relativePath)
+        {
+            builder.Append(char.IsLetterOrDigit(ch) || ch is '.' or '-' or '_' ? ch : '_');
+        }
+        return builder.ToString();
     }
 
     private static string MapTypeName(Type? type)

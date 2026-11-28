@@ -27,6 +27,11 @@ public sealed class ApiErrorCodeJsonConverter : JsonConverter<ApiErrorCode>
         Type typeToConvert,
         JsonSerializerOptions options)
     {
+        if (reader.TokenType != JsonTokenType.String)
+        {
+            throw new JsonException("ApiErrorCode must be a JSON string.");
+        }
+
         var value = reader.GetString();
         if (string.IsNullOrEmpty(value))
         {

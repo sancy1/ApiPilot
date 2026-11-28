@@ -129,13 +129,15 @@ public sealed partial class ApiPilotContentNegotiationMiddleware
     private bool IsAcceptHeaderAcceptable(string headerValue)
     {
         // The Accept header is a comma-separated list of media types with
-        // optional parameters. The check ignores the parameters (including q=)
-        // and asks whether any entry matches an acceptable response media type
-        // or the full wildcard.
+        // optional parameters. Entries whose q parameter is 0 are skipped:
+        // per RFC 7231 a qvalue of 0 means "not acceptable". Other
+        // parameters are ignored and the check asks whether any remaining
+        // entry matches an acceptable response media type or the full
+        // wildcard.
         foreach (var rawEntry in headerValue.Split(','))
         {
             var entry = rawEntry.Trim();
-            if (entry.Length == 0)
+            if (entry.Length == 0 || HasZeroQuality(entry))
             {
                 continue;
             }
@@ -172,6 +174,40 @@ public sealed partial class ApiPilotContentNegotiationMiddleware
         var semi = headerValue.IndexOf(';');
         var segment = semi < 0 ? headerValue : headerValue.Substring(0, semi);
         return segment.Trim();
+    }
+
+    private static bool HasZeroQuality(string entry)
+    {
+        // Inspect the parameter list (everything after the first ';') for
+        // a q parameter whose value parses to exactly zero.
+        var semi = entry.IndexOf(';');
+        if (semi < 0)
+        {
+            return false;
+        }
+
+        foreach (var rawParam in entry.Substring(semi + 1).Split(';'))
+        {
+            var param = rawParam.Trim();
+            if (param.Length < 2 ||
+                !param.StartsWith("q=", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            var value = param.Substring(2).Trim();
+            if (double.TryParse(
+                    value,
+                    System.Globalization.NumberStyles.Float,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out var quality) &&
+                quality == 0.0)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private async Task WriteErrorAsync(HttpContext httpContext, ApiErrorCode code, string message)

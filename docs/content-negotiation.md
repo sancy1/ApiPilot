@@ -150,10 +150,14 @@ the media type.
 ### Quality parameters (;q=) - presence, not preference
 
 RFC 9110 defines the q parameter as a preference weight. ApiPilot does
-not honor the weight. The check asks whether a media type is present in
-the Accept header, not how much the client prefers it. An application
-that needs preference-based negotiation with multiple server-supported
-media types is not using ApiPilot for that endpoint; ApiPilot serves
+not honor the weight as a preference ordering: the check asks whether a
+media type is present in the Accept header, not how much the client
+prefers it. One exception applies: an entry whose q parameter parses to
+exactly zero is skipped, because RFC 9110 defines q=0 as "not
+acceptable". An Accept header whose every entry carries q=0 is rejected
+with 406. An application that needs preference-based negotiation with
+multiple server-supported media types is not using ApiPilot for that
+endpoint; ApiPilot serves
 one response type per endpoint configuration.
 
 ### A missing Accept header is acceptable

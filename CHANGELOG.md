@@ -23,6 +23,57 @@ requires a new version number. Published tags are never force-pushed, deleted, o
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-11-28
+
+### Fixed
+
+- **Empty or whitespace CSRF header mapped to the wrong error.** A
+  request carrying `X-CSRF-TOKEN:` with an empty value reached
+  `CsrfToken.From("")`, which threw `ArgumentException`; the exception
+  middleware then produced `VALIDATION_ERROR`/400 instead of the
+  contract's 403 `CSRF_HEADER_MISSING`. `CsrfService.ValidateAsync` now
+  treats null, empty, and whitespace header values identically as a
+  missing header, and `CsrfToken.From` rejects whitespace as its
+  documentation always claimed.
+
+- **OpenAPI emitter emitted incorrect parameter locations.** Every
+  parameter was written as `in: query`, including route and body
+  parameters. Parameters are now emitted with their binding location
+  (path, query, header); body and form bindings are represented as a
+  `requestBody` with an `application/json` object schema, and path
+  parameters are always marked required per the OpenAPI specification.
+
+- **OpenAPI operationId contained invalid characters.** Route-template
+  braces (`{id}`) reached the operationId verbatim. Every character
+  outside `[A-Za-z0-9._-]` is now replaced with an underscore.
+
+- **`IncludePaginationSchema` was dead configuration.** The option was
+  documented but never consulted. The emitter now publishes an
+  `ApiPilotPaginationMetadata` schema (page, pageSize, totalItems,
+  totalPages, hasNext, hasPrevious) in `components.schemas` when the
+  option is true.
+
+- **Accept entries with `q=0` were treated as acceptable.** RFC 9110
+  defines q=0 as "not acceptable"; the middleware ignored all
+  parameters. Entries whose q parameter parses to exactly zero are now
+  skipped, and an Accept header whose every entry is q=0 is rejected
+  with 406.
+
+- **`ApiPilotSafeLogger` redacted only top-level keys.** A sensitive
+  key nested inside a structured log value (a key/value-pair enumerable
+  or a string dictionary) passed through unredacted. The decorator now
+  descends into nested structured values at any depth. Arbitrary
+  POCO/anonymous-type properties remain outside its reach, as
+  documented.
+
+- **`ApiErrorCodeJsonConverter` threw `InvalidOperationException` on
+  non-string tokens.** It now throws `JsonException`, consistent with
+  the rest of the deserialization surface.
+
+- **`UnixSecondsDateTimeConverter` treated `DateTimeKind.Unspecified`
+  as local time.** Only `Local` values are now converted; `Utc` and
+  `Unspecified` are written on the UTC timeline.
+
 ## [1.0.6] - 2026-09-30
 
 ### Documentation

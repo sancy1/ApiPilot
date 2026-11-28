@@ -188,7 +188,9 @@ The UnixSeconds mode is implemented by two converters:
 UnixSecondsDateTimeConverter for DateTime and
 UnixSecondsDateTimeOffsetConverter for DateTimeOffset. Both are
 internal to the library. The converters handle the timezone normalization
-and the truncation to whole seconds.
+and the truncation to whole seconds. For DateTime, only
+DateTimeKind.Local is converted; Utc and Unspecified values are written
+as-is on the UTC timeline (Unspecified is treated as UTC).
 
 ### A-027: the mode shipped before the converters
 

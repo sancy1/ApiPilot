@@ -11,10 +11,14 @@
 //
 // SCOPE
 //   This decorator redacts the VALUES of structured state entries whose
-//   KEYS match ApiPilotRedactionPolicy.RedactedNames. It does not redact
-//   opaque string content. It does not scrub exception messages. It does
-//   not modify scopes. Callers must not place secrets in fields whose
-//   names are not in the redacted set.
+//   KEYS match ApiPilotRedactionPolicy.RedactedNames, including entries
+//   nested inside structured values (key/value-pair enumerables and
+//   string dictionaries). It does not redact opaque string content. It
+//   does not scrub exception messages. It does not modify scopes. It
+//   does not reflect over arbitrary objects, so a secret embedded in a
+//   POCO or anonymous-type property under a non-redacted key is outside
+//   its reach. Callers must not place secrets in fields whose names are
+//   not in the redacted set.
 
 using Microsoft.Extensions.Logging;
 
@@ -105,17 +109,7 @@ public sealed class ApiPilotSafeLogger : ILogger
             return;
         }
 
-        var anyRedacted = false;
-        for (var i = 0; i < pairs.Count; i++)
-        {
-            if (ApiPilotRedactionPolicy.RedactedNames.Contains(pairs[i].Key))
-            {
-                anyRedacted = true;
-                break;
-            }
-        }
-
-        if (!anyRedacted)
+        if (!NeedsRedaction(pairs))
         {
             _inner.Log(logLevel, eventId, state, exception, formatter);
             return;
@@ -131,7 +125,7 @@ public sealed class ApiPilotSafeLogger : ILogger
             }
             else
             {
-                redacted.Add(kv);
+                redacted.Add(new KeyValuePair<string, object?>(kv.Key, RedactValue(kv.Value)));
             }
         }
 
@@ -142,6 +136,82 @@ public sealed class ApiPilotSafeLogger : ILogger
             redactedState,
             exception,
             static (s, e) => FormatRedactedState(s, e));
+    }
+
+    private static bool NeedsRedaction(IEnumerable<KeyValuePair<string, object?>> pairs)
+    {
+        foreach (var kv in pairs)
+        {
+            if (ApiPilotRedactionPolicy.RedactedNames.Contains(kv.Key) ||
+                ValueNeedsRedaction(kv.Value))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static bool ValueNeedsRedaction(object? value)
+    {
+        switch (value)
+        {
+            case IEnumerable<KeyValuePair<string, object?>> kvps:
+                foreach (var kv in kvps)
+                {
+                    if (ApiPilotRedactionPolicy.RedactedNames.Contains(kv.Key) ||
+                        ValueNeedsRedaction(kv.Value))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+
+            case IDictionary<string, string> stringDict:
+                foreach (var kv in stringDict)
+                {
+                    if (ApiPilotRedactionPolicy.RedactedNames.Contains(kv.Key))
+                    {
+                        return true;
+                    }
+                }
+                return false;
+
+            default:
+                return false;
+        }
+    }
+
+    private static object? RedactValue(object? value)
+    {
+        switch (value)
+        {
+            case IEnumerable<KeyValuePair<string, object?>> kvps:
+            {
+                var list = new List<KeyValuePair<string, object?>>();
+                foreach (var kv in kvps)
+                {
+                    list.Add(ApiPilotRedactionPolicy.RedactedNames.Contains(kv.Key)
+                        ? new KeyValuePair<string, object?>(kv.Key, ApiPilotRedactionPolicy.RedactedValue)
+                        : new KeyValuePair<string, object?>(kv.Key, RedactValue(kv.Value)));
+                }
+                return list;
+            }
+
+            case IDictionary<string, string> stringDict:
+            {
+                var copy = new Dictionary<string, string>();
+                foreach (var kv in stringDict)
+                {
+                    copy[kv.Key] = ApiPilotRedactionPolicy.RedactedNames.Contains(kv.Key)
+                        ? ApiPilotRedactionPolicy.RedactedValue
+                        : kv.Value;
+                }
+                return copy;
+            }
+
+            default:
+                return value;
+        }
     }
 
     private static string FormatRedactedState(ApiPilotRedactedLogState state, Exception? error)

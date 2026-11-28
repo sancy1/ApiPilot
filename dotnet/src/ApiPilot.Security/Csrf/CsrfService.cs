@@ -102,9 +102,10 @@ public sealed partial class CsrfService : ICsrfService
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        // The header being absent is a pre-parse outcome. It maps to the
-        // dedicated MissingHeaderCode, not to any parse-result code.
-        if (rawHeaderValue is null)
+        // The header being absent or empty/whitespace is a pre-parse
+        // outcome. It maps to the dedicated MissingHeaderCode, not to
+        // any parse-result code.
+        if (string.IsNullOrWhiteSpace(rawHeaderValue))
         {
             return CsrfValidationResult.Failure(
                 CsrfTokenParseResult.Malformed,

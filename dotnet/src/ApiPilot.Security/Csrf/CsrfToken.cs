@@ -57,7 +57,7 @@ public sealed record CsrfToken
     /// </exception>
     public static CsrfToken From(string value)
     {
-        ArgumentException.ThrowIfNullOrEmpty(value);
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
         return new CsrfToken(value);
     }
 
